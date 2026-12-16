@@ -1,0 +1,24 @@
+{
+  "id": "bilingual",
+  "name": "Bilingual",
+  "version": "0.1.0",
+  "description": "Read paired Markdown translations without duplicating garden notes.",
+  "author": "Huaiyuan Jing",
+  "hooks": "index.js",
+  "slots": {
+    "filetree.actions": "templates/switch.njk",
+    "navbar.actions": "templates/switch.njk",
+    "common.beforeContent": "templates/start.njk",
+    "common.afterContent": "templates/end.njk",
+    "common.footer": "templates/footer.njk"
+  },
+  "styles": ["switch.css"],
+  "scripts": ["reader.js"],
+  "settings": [
+    {"key":"primaryLanguage","name":"Default language","type":"text","default":"en"},
+    {"key":"secondaryLanguage","name":"Second language","type":"text","default":"zh"},
+    {"key":"translationsFolder","name":"Translations folder","type":"text","default":"Translations"},
+    {"key":"rememberPreference","name":"Remember language","type":"boolean","default":true},
+    {"key":"detectBrowserLanguage","name":"Use browser language","type":"boolean","default":true}
+  ]
+}

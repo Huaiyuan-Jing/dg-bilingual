@@ -1,0 +1,6 @@
+<div class="bi-switch" role="group" aria-label="Language" hidden>
+  {% for code in [pluginSettings.secondaryLanguage, pluginSettings.primaryLanguage] %}
+  {% if not loop.first %}<span aria-hidden="true">/</span>{% endif %}
+  <button type="button" lang="{{code | escape}}" data-bi="{{code | escape}}">{{ "中文" if code == "zh" else code | upper }}</button>
+  {% endfor %}
+</div>

@@ -1,0 +1,58 @@
+# Bilingual
+
+Publish two languages at one URL in [Obsidian Digital Garden](https://github.com/oleeskild/Obsidian-Digital-Garden).
+Readers switch between translations in place. You supply both Markdown files;
+no translation service or API key is required.
+
+![Language switcher in a Digital Garden sidebar](screenshot.png)
+
+## Install
+
+In Digital Garden, choose **Install garden plugin from URL** and paste
+`https://github.com/Huaiyuan-Jing/dg-bilingual`. Install the plugin **before**
+publishing translations. The repository name is `dg-bilingual`, but the
+installed plugin ID is `bilingual`.
+
+For manual installation, copy this directory (excluding `.git`) into `src/plugins/bilingual/` in a
+plugin-enabled Digital Garden template. Run `npm run build` from the garden.
+The garden supplies `yaml`. Use a clean build after changing the plugin.
+
+## Publish a pair
+
+Publish `NixOS.md` and `Translations/NixOS.zh.md` together. For a Chinese
+original, use `Translations/原文件名.en.md`. Give translations their own title:
+
+```yaml
+---
+title: "认识 NixOS"
+dg-publish: true
+---
+```
+
+Only missing translations show a notice. Keep tags, home-page designation,
+dates and rating on the source. Use unique source basenames. Rename the matching
+file when renaming a source. The translation folder is reserved and excluded from
+Eleventy discovery; unmatched translations do not get a route. If disabling
+the plugin, unpublish translations first to avoid standalone translation pages.
+
+## Reader preferences
+
+Share `?lang=en` or `?lang=zh`. Explicit links override but do not overwrite
+stored preferences. Without JavaScript the original is visible. The language
+of an unpaired source can be set via `lang`; automatic detection targets
+Chinese/English prose. Other language pairs need explicit source metadata on
+unpaired notes; UI labels currently support Chinese and English.
+
+Test against the target theme and installed plugins. Sidebar titles target
+Tag Navigation, Recently Tended and backlinks. Search uses the original body
+plus the translated title. Search previews and feeds use the original. Dynamic
+embeds that initialize only on page load may need separate handling.
+
+## Development
+
+From a garden checkout with `npm ci` completed, run
+`node --test src/plugins/bilingual/tests/build.test.cjs`. For integration
+testing, build with a pair and an untranslated note, check both language
+URLs, then verify there is only one search entry per original.
+
+MIT licensed. See [LICENSE](LICENSE).

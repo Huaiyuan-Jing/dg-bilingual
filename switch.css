@@ -1,0 +1,21 @@
+.bi-switch:not([hidden]) {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  color:var(--text-muted); font:15px/1.3 var(--font-text,serif);
+}
+.filetree-sidebar .bi-switch { margin:0 auto 7px; }
+.bi-switch button {
+  appearance:none; border:0; box-shadow:none; background:transparent;
+  font:inherit; color:inherit; padding:0 4px; min-width:40px; min-height:36px; cursor:pointer;
+}
+.bi-switch button[aria-pressed=true] {
+  color:var(--text-accent); font-weight:bold; text-decoration:underline;
+  text-decoration-thickness:2px; text-underline-offset:6px;
+}
+.bi-switch button:focus-visible {outline:2px solid currentColor}
+#bi-notice {color:var(--text-muted);font-size:.85em;margin:.5em 0}
+[data-bi-fallback]::after {content:attr(data-bi-fallback); font-size:.72em;color:var(--text-muted);margin-left:.5em}
+@media(max-width:999px) {
+  .filetree-sidebar .bi-switch {display:none}
+  .navbar .bi-switch {gap:1px;flex-shrink:0}
+  .bi-switch button {min-height:44px}
+}

@@ -1,1 +1,3 @@
+{% if bilingualReady %}
 <div hidden id="bi-config" data-options="{{ collections.note | bilingualIndex(bilingual) | escape }}"></div>
+{% endif %}

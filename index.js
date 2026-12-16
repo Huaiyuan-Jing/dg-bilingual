@@ -6,6 +6,7 @@ const defaults = require("./locales.json");
 
 let markdown;
 const stem = file => path.basename(file, ".md").normalize("NFC");
+const warn = message => console.warn(`[plugins] bilingual: ${message}`);
 
 // Digital Garden writes JSON inside Markdown front matter. Accept YAML too.
 function readNote(file) {
@@ -30,43 +31,66 @@ function sourceLanguage(file, languages) {
 
 module.exports = {
   setupMarkdown(md) { markdown = md; },
-  setupEleventy(config, { settings }) {
+  setupEleventy(config, { settings = {} }) {
     const { primaryLanguage, secondaryLanguage, translationsFolder } = settings;
     const languages = [primaryLanguage, secondaryLanguage];
-    if (!languages.every(code => /^[a-z]{2,3}$/.test(code)) ||
-        primaryLanguage === secondaryLanguage || !/^[\p{L}\p{N}_ -]+$/u.test(translationsFolder)) {
-      throw new Error("Choose two different lowercase language codes and one folder name");
-    }
-    const dir = `src/site/notes/${translationsFolder}`;
+    const validFolder = typeof translationsFolder === "string" &&
+      /^[\p{L}\p{N}_ -]+$/u.test(translationsFolder) && translationsFolder.trim() === translationsFolder;
+    // Do not accidentally publish translation files as standalone pages on fallback.
+    const dir = `src/site/notes/${validFolder ? translationsFolder : "Translations"}`;
     config.ignores.add(`${dir}/**`);
+    if (!validFolder || primaryLanguage === secondaryLanguage ||
+        !languages.every(code => typeof code === "string" && /^[a-z]{2,3}$/.test(code))) {
+      warn("Choose two different lowercase language codes and one folder name; showing originals only");
+      return;
+    }
     config.addWatchTarget(dir);
     const translations = new Map();
     const originals = new Map();
-    const previews = new Map();
+    let routes;
     let titles;
     config.on("eleventy.before", () => {
       translations.clear();
       originals.clear();
-      previews.clear();
+      routes = {};
       titles = null;
       if (!fs.existsSync(dir)) return;
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      let entries;
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        warn(`Cannot read ${dir}; showing originals only`);
+        return;
+      }
+      for (const entry of entries) {
         if (!entry.isFile()) continue;
         const file = entry.name;
         const lang = languages.find(l => file.endsWith(`.${l}.md`));
         if (!lang) continue;
         const key = stem(file).slice(0, -lang.length - 1);
-        const { data, content } = readNote(path.join(dir, file));
+        let translation;
+        try {
+          translation = readNote(path.join(dir, file));
+        } catch {
+          warn(`Cannot read ${file} or its front matter; skipping`);
+          continue;
+        }
+        const { data, content } = translation;
         if (!content.trim() || String(data["dg-publish"]) === "false" || data.draft === true) continue;
         if (translations.has(key)) {
-          console.warn(`[bilingual] Ambiguous translations for ${key}; skipping`);
+          warn(`Ambiguous translations for ${key}; skipping`);
           translations.set(key, null);
           continue;
         }
         const props = data["dg-note-properties"] || {};
-        translations.set(key, {
-          lang, content, title: String(data.title || props.title || key)
-        });
+        try {
+          const html = markdown.render(content);
+          translations.set(key, {
+            lang, html, title: String(data.title || props.title || key)
+          });
+        } catch {
+          warn(`Unable to render ${file}; skipping`);
+        }
       }
     });
 
@@ -75,13 +99,18 @@ module.exports = {
       const alt = translations.get(stem(file));
       let lang = primaryLanguage;
       if (alt) lang = languages.find(l => l !== alt.lang);
-      else if (fs.existsSync(file)) lang = sourceLanguage(file, languages);
+      else if (fs.existsSync(file)) {
+        try {
+          lang = sourceLanguage(file, languages);
+        } catch {
+          warn(`Unable to detect language for ${file}; using ${primaryLanguage}`);
+        }
+      }
       const note = { lang, alt };
       originals.set(file, note);
       return note;
     }
     config.addFilter("bilingualNote", describe);
-    config.addFilter("bilingualMarkdown", text => markdown.render(text));
     config.addFilter("bilingualIndex", (notes, site = {}) => {
       if (!titles) {
         titles = {};
@@ -89,11 +118,6 @@ module.exports = {
           if (!note.url || note.data.hide || note.data.hideInFiletree) continue;
           const { lang, alt } = describe(note.inputPath);
           titles[note.url] = { lang, title: alt?.title };
-          if (alt) {
-            const text = parse(markdown.render(alt.content)).text
-              .replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2").replace(/\s+/g, " ").trim();
-            previews.set(note.url, text.slice(0, 150));
-          }
         }
       }
       const locales = {};
@@ -108,25 +132,43 @@ module.exports = {
       }
       return JSON.stringify({ ...settings, titles, locales });
     });
-    config.on("eleventy.after", ({dir}) => {
-      const index = path.join(dir.output, "searchIndex.json");
-      if (titles && fs.existsSync(index)) {
-        const docs = JSON.parse(fs.readFileSync(index, "utf8"));
+    // The search template can render before any note layout. Use Eleventy's
+    // route map, not state populated by a layout or a previous build's files.
+    config.on("eleventy.contentMap", ({urlToInputPath}) => {
+      routes = urlToInputPath;
+    });
+    config.addTransform("bilingual-search", function (content) {
+      if (this.page.url !== "/searchIndex.json" ||
+          path.basename(this.page.inputPath) !== "dg-search-index.njk" || !translations.size) return content;
+      try {
+        const docs = JSON.parse(content);
+        if (!Array.isArray(docs)) return content;
+        let changed = false;
         for (const doc of docs) {
-          const title = titles[doc.url]?.title;
-          if (title) {
-            if (!doc.content.endsWith(` ${title}`)) doc.content += ` ${title}`;
-            doc.biExcerpt = previews.get(doc.url);
-          }
+          const file = routes[doc?.url]?.inputPath;
+          if (!file || typeof doc.content !== "string") continue;
+          const alt = translations.get(stem(file));
+          if (!alt) continue;
+          doc.content += ` ${alt.title}`;
+          doc.biExcerpt = parse(alt.html).text
+            .replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2").replace(/\s+/g, " ").trim().slice(0, 150);
+          changed = true;
         }
-        fs.writeFileSync(index, JSON.stringify(docs));
+        return changed ? JSON.stringify(docs) : content;
+      } catch {
+        warn("Could not extend search; keeping the original index");
+        return content;
       }
+    });
+    config.on("eleventy.after", () => {
       const sources = new Set([...originals.keys()].map(stem));
       for (const key of translations.keys()) {
         if (!sources.has(key)) {
-          console.warn(`[bilingual] No published source for ${key}`);
+          warn(`No published source for ${key}`);
         }
       }
     });
+    // Slots are loaded independently of hooks. Only render them after setup succeeds.
+    config.addGlobalData("bilingualReady", true);
   }
 };

@@ -43,9 +43,17 @@ of an unpaired source can be set via `lang`; automatic detection targets
 Chinese/English prose. Other language pairs need explicit source metadata on
 unpaired notes; UI labels currently support Chinese and English.
 
+If the two language codes are identical or invalid, the garden shows the
+original pages without a switcher. Use two different lowercase codes (two or
+three letters) and a single folder name. Invalid folder settings reserve the
+default `Translations` directory. Check the build log for `[plugins] bilingual:`
+warnings. A malformed translation is skipped independently of other notes.
+
 Test against the target theme and installed plugins. Sidebar titles target
 Tag Navigation, Recently Tended and backlinks. Search uses the original body
-plus the translated title. Search previews follow the selected language; feeds use the original. Dynamic
+plus the translated title. The Eleventy transform extends `dg-search` in
+memory, without reading or rewriting build output. Without `dg-search`, the
+language switcher still works. Search previews follow the selected language; feeds use the original. Dynamic
 embeds that initialize only on page load may need separate handling.
 
 ## Optional site dictionary
@@ -67,9 +75,20 @@ for built-in defaults. Missing keys retain the garden's native labels.
 
 ## Development
 
-From a garden checkout with `npm ci` completed, run
-`node --test src/plugins/bilingual/tests/build.test.cjs`. For integration
+From an upstream template checkout with `npm ci` completed, run:
+
+```sh
+node --test src/plugins/bilingual/tests/build.test.cjs
+TZ=UTC npm test
+npm run build
+```
+
+The template excludes community plugins from its test suite, so run both
+commands. UTC keeps the template's date assertions independent of the host's
+time zone. For integration
 testing, build with a pair and an untranslated note, check both language
-URLs, then verify there is only one search entry per original.
+URLs, then verify there is only one search entry per original. Test a
+duplicate language code and confirm that the original renders. With no
+translation files present, disable the plugin and compare to the base site.
 
 MIT licensed. See [LICENSE](LICENSE).

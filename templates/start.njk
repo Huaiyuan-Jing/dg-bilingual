@@ -1,10 +1,12 @@
+{% if bilingualReady %}
 {% set bi = page.inputPath | bilingualNote %}
 <div id="bi-notice" hidden></div>
 {% if bi.alt %}
-{% set translatedHtml = bi.alt.content | bilingualMarkdown | hideDataview | link %}
+{% set translatedHtml = bi.alt.html | hideDataview | link %}
 <template id="bi-toc">{{ translatedHtml | toc | safe }}</template>
 <template id="bi-alt" data-title="{{ bi.alt.title | escape }}">
 {{ translatedHtml | taggify | resolveMdLinks | safe }}
 </template>
 {% endif %}
 <span hidden id="bi-start" data-original="{{ bi.lang }}"></span>
+{% endif %}

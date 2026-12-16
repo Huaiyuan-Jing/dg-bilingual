@@ -1,0 +1,24 @@
+{
+  "en": { "fallback": "Available in {language} only" },
+  "zh": {
+    "fallback": "本文暂时只有{language}版本",
+    "text": {
+      ".search-text": "搜索",
+      ".backlink-title": "提到此页的文章",
+      ".no-backlinks-message": "暂无其他文章提及此页",
+      ".preview-placeholder p": "选择一篇文章以预览",
+      "#search-results > span > i": "在上方输入关键词",
+      ".gp-recently-tended h2": "最近更新"
+    },
+    "labels": {
+      ".bi-switch": "语言",
+      ".page-panel-close": "关闭",
+      ".page-panel-toggle": "本页目录",
+      ".light-dark-mode-toggle": "切换明暗主题",
+      ".gp-lightbox": "查看图片",
+      "#term": "搜索文章…"
+    },
+    "hints": ["选择", "移动", "关闭"],
+    "noResults": "未找到与「{query}」相关的文章"
+  }
+}

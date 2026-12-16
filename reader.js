@@ -16,6 +16,47 @@
   let selected = [requested, saved, ...browser, ...languages].find(l => languages.includes(l));
   let showingTranslation = false;
   const originalText = new WeakMap();
+  const packs = Object.values(options.locales);
+  const keys = field => new Set(packs.flatMap(pack => Object.keys(pack[field])));
+  const tagIds = new WeakMap();
+  function translateTags(root) {
+    for (const el of root.querySelectorAll(".gp-tag-name,.tag")) {
+      const raw = originalText.get(el) ?? el.textContent.trim();
+      const label = options.locales[selected].tags?.[raw.replace(/^#/,"")];
+      if (typeof label === "string") tagIds.set(el,raw);
+      if (tagIds.has(el)) localize(el, label ? "#" + label : null);
+    }
+  }
+  function translateDates(root) {
+    for (const el of root.querySelectorAll(".human-date")) {
+      const raw = el.dataset.date || originalText.get(el) || el.textContent;
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+      const date = new Date(day ? raw + "T00:00:00" : raw);
+      if (Number.isNaN(+date)) continue;
+      const time = el.dataset.date && !day ? {hour:"2-digit",minute:"2-digit",hour12:false} : {};
+      localize(el, selected !== options.primaryLanguage ? date.toLocaleString(selected,{year:"numeric",month:"long",day:"numeric",...time}) : null);
+    }
+  }
+  function translateControls() {
+    const pack = options.locales[selected];
+    translateTags(document);
+    translateDates(document);
+    for (const selector of keys("text")) {
+      for (const el of all(selector)) localize(el, pack.text[selector]);
+    }
+    all(".navigation-hint span").forEach((el,i) => {
+      const text = el.lastChild;
+      if (text?.nodeType === Node.TEXT_NODE) localize(text, pack.hints?.[i] ? " " + pack.hints[i] : null);
+    });
+    for (const selector of keys("labels")) {
+      for (const el of all(selector)) for (const key of ["title","aria-label","placeholder"]) {
+        if (!el.hasAttribute(key)) continue;
+        const saved = "data-bi-" + key;
+        if (!el.hasAttribute(saved)) el.setAttribute(saved,el.getAttribute(key));
+        el.setAttribute(key, pack.labels[selector] ?? el.getAttribute(saved));
+      }
+    }
+  }
   function highlightSection() {
     if (!showingTranslation) return;
     const links = all('.toc-container a[href^="#"]');
@@ -62,31 +103,24 @@
   }
   function render() {
     if (alt && (selected !== original) !== showingTranslation) swap();
-    document.documentElement.lang = showingTranslation ? selected : original;
+    document.documentElement.lang = selected;
+    start.parentElement.lang = showingTranslation ? selected : original;
     const title = showingTranslation ? alt.dataset.title : sourceTitle;
     document.title = title;
     for (const node of all("main.content > header h1,.toc-title")) node.textContent = title;
     const notice = one("#bi-notice");
-    const chinese = selected === "zh";
+    notice.lang = selected;
+    translateControls();
     notice.hidden = Boolean(alt) || selected === original;
     notice.textContent = "";
     if (!notice.hidden) {
       const source = new Intl.DisplayNames([selected], {type:"language"}).of(original);
-      notice.textContent = chinese ? `本文暂时只有${source}版本` : `Available in ${source} only`;
+      notice.textContent = (options.locales[selected].fallback || "{language}").replace("{language}",source);
     }
     for (const el of all(".bi-switch")) el.hidden = false;
     for (const b of all("[data-bi]")) b.setAttribute("aria-pressed", String(b.dataset.bi === selected));
     for (const link of all(".gp-tag-note,.gp-recently-tended a.internal-link,a.backlink,.filetree-sidebar a.filename")) {
       localizeTitle(link, link.getAttribute("href"));
-    }
-    for (const el of all(".search-text")) localize(el, chinese ? "搜索" : null);
-    localize(one(".gp-recently-tended h2"), chinese ? "最近更新" : null);
-    localize(one(".backlink-title"), chinese ? "提到此页的文章" : null);
-    localize(one(".no-backlinks-message"), chinese ? "暂无其他文章提及此页" : null);
-    const search = one("#term");
-    if (search) {
-      search.dataset.originalPlaceholder ??= search.placeholder;
-      search.placeholder = chinese ? "搜索文章…" : search.dataset.originalPlaceholder;
     }
   }
   for (const b of all("[data-bi]")) {
@@ -103,6 +137,14 @@
     });
   }
   const results = one("#search-results");
+  // Keep the original tag in the index, including when a localized chip is clicked.
+  if (window.toggleTagSearch) {
+    const tagSearch = window.toggleTagSearch;
+    window.toggleTagSearch = el => {
+      const key = tagIds.get(el);
+      return tagSearch(key ? { textContent:key } : el);
+    };
+  }
   // The default file tree is fetched separately after initial render.
   const tree = one(".filetree-sidebar:not(.gp-tag-nav)");
   if (tree && !tree.querySelector("a.filename")) {
@@ -123,9 +165,36 @@
     }, 260);
   });
   if (results) new MutationObserver(() => {
+    translateTags(results);
+    const pack = options.locales[selected];
+    localize(results.querySelector("span > i"),pack.text["#search-results > span > i"]);
+    localize(results.querySelector(".no-results p"),pack.noResults?.replace("{query}",() => one("#term").value));
     for (const row of results.querySelectorAll(".searchresult")) {
       localizeTitle(row.querySelector(".result-title"), row.dataset.url);
+      const doc = window.docs?.find(d => d.url === row.dataset.url);
+      if (doc?.biExcerpt && options.titles[doc.url]?.lang !== selected) {
+        localize(row.querySelector(".result-excerpt"),doc.biExcerpt);
+      }
     }
   }).observe(results, {childList:true});
+  const preview = one("#preview-content");
+  if (preview) new MutationObserver(() => {
+    const body = preview.querySelector(".preview-body");
+    if (!body) return;
+    const marker = body.querySelector("#bi-start"), last = body.querySelector("#bi-end");
+    const template = body.querySelector("#bi-alt");
+    if (marker && last && template && marker.dataset.original !== selected) {
+      const range = document.createRange();
+      range.setStartAfter(marker);
+      range.setEndBefore(last);
+      range.deleteContents();
+      last.before(template.content);
+      for (const el of preview.querySelectorAll(".preview-title,header h1")) el.textContent = template.dataset.title;
+    }
+    for (const el of body.querySelectorAll('[id^="bi-"]')) el.remove();
+    for (const el of body.querySelectorAll("[id]")) el.removeAttribute("id");
+    translateTags(preview);
+    translateDates(body);
+  }).observe(preview, {childList:true});
   render();
 })();

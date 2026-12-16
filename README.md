@@ -45,8 +45,25 @@ unpaired notes; UI labels currently support Chinese and English.
 
 Test against the target theme and installed plugins. Sidebar titles target
 Tag Navigation, Recently Tended and backlinks. Search uses the original body
-plus the translated title. Search previews and feeds use the original. Dynamic
+plus the translated title. Search previews follow the selected language; feeds use the original. Dynamic
 embeds that initialize only on page load may need separate handling.
+
+## Optional site dictionary
+
+Keep custom terms outside the plugin in `src/site/_data/bilingual.json`:
+
+```json
+{
+  "zh": {
+    "tags": { "writing": "写作", "nixos": "NixOS" },
+    "text": { ".gp-recently-tended h2": "最近更新" }
+  }
+}
+```
+
+Only displayed tag names change. Use `text` for selectors of plain-text labels
+and `labels` for tooltips, accessible names and placeholders. See `locales.json`
+for built-in defaults. Missing keys retain the garden's native labels.
 
 ## Development
 

@@ -1,6 +1,8 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const YAML = require("yaml");
+const { parse } = require("node-html-parser");
+const defaults = require("./locales.json");
 
 let markdown;
 const stem = file => path.basename(file, ".md").normalize("NFC");
@@ -40,10 +42,12 @@ module.exports = {
     config.addWatchTarget(dir);
     const translations = new Map();
     const originals = new Map();
+    const previews = new Map();
     let titles;
     config.on("eleventy.before", () => {
       translations.clear();
       originals.clear();
+      previews.clear();
       titles = null;
       if (!fs.existsSync(dir)) return;
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -78,16 +82,31 @@ module.exports = {
     }
     config.addFilter("bilingualNote", describe);
     config.addFilter("bilingualMarkdown", text => markdown.render(text));
-    config.addFilter("bilingualIndex", notes => {
+    config.addFilter("bilingualIndex", (notes, site = {}) => {
       if (!titles) {
         titles = {};
         for (const note of notes || []) {
           if (!note.url || note.data.hide || note.data.hideInFiletree) continue;
           const { lang, alt } = describe(note.inputPath);
           titles[note.url] = { lang, title: alt?.title };
+          if (alt) {
+            const text = parse(markdown.render(alt.content)).text
+              .replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2").replace(/\s+/g, " ").trim();
+            previews.set(note.url, text.slice(0, 150));
+          }
         }
       }
-      return JSON.stringify({ ...settings, titles });
+      const locales = {};
+      for (const code of languages) {
+        const pack = defaults[code] || {};
+        const overrides = site?.[code] || {};
+        locales[code] = {
+          ...pack, ...overrides,
+          text: { ...pack.text, ...overrides.text },
+          labels: { ...pack.labels, ...overrides.labels }
+        };
+      }
+      return JSON.stringify({ ...settings, titles, locales });
     });
     config.on("eleventy.after", ({dir}) => {
       const index = path.join(dir.output, "searchIndex.json");
@@ -95,7 +114,10 @@ module.exports = {
         const docs = JSON.parse(fs.readFileSync(index, "utf8"));
         for (const doc of docs) {
           const title = titles[doc.url]?.title;
-          if (title && !doc.content.endsWith(` ${title}`)) doc.content += ` ${title}`;
+          if (title) {
+            if (!doc.content.endsWith(` ${title}`)) doc.content += ` ${title}`;
+            doc.biExcerpt = previews.get(doc.url);
+          }
         }
         fs.writeFileSync(index, JSON.stringify(docs));
       }

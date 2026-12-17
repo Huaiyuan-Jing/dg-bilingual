@@ -5,15 +5,10 @@
   const config = one("#bi-config");
   if (!start || !end || !config) return;
   const options = JSON.parse(config.dataset.options);
-  const languages = [options.primaryLanguage, options.secondaryLanguage];
   const original = start.dataset.original;
-  const sourceTitle = document.title;
+  const sourceTitle = one("title")?.dataset.original ?? document.title;
   const storageKey = "garden-reader-language";
-  let saved;
-  try { if (options.rememberPreference) saved = localStorage.getItem(storageKey); } catch {}
-  const requested = new URL(location.href).searchParams.get("lang");
-  const browser = options.detectBrowserLanguage ? navigator.languages.map(l => l.split("-")[0]) : [];
-  let selected = [requested, saved, ...browser, ...languages].find(l => languages.includes(l));
+  let selected = document.documentElement.lang;
   let showingTranslation = false;
   const originalText = new WeakMap();
   const packs = Object.values(options.locales);
@@ -136,65 +131,71 @@
       page.scrollTop = progress * (page.scrollHeight - page.clientHeight);
     });
   }
-  const results = one("#search-results");
-  // Keep the original tag in the index, including when a localized chip is clicked.
-  if (window.toggleTagSearch) {
-    const tagSearch = window.toggleTagSearch;
-    window.toggleTagSearch = el => {
-      const key = tagIds.get(el);
-      return tagSearch(key ? { textContent:key } : el);
-    };
-  }
-  // The default file tree is fetched separately after initial render.
-  const tree = one(".filetree-sidebar:not(.gp-tag-nav)");
-  if (tree && !tree.querySelector("a.filename")) {
-    const observer = new MutationObserver(() => {
-      if (!tree.querySelector("a.filename")) return;
-      observer.disconnect();
-      for (const link of tree.querySelectorAll("a.filename")) localizeTitle(link, link.getAttribute("href"));
-    });
-    observer.observe(tree, {childList:true, subtree:true});
-  }
-  // dg-search listens to keydown, which can precede an IME commit or paste.
-  let pending;
-  one("#term")?.addEventListener("input", event => {
-    clearTimeout(pending);
-    if (event.isComposing) return;
-    pending = setTimeout(() => {
-      if (window.index && event.target.value.trim() !== window.lastSearch) window.search?.();
-    }, 260);
-  });
-  if (results) new MutationObserver(() => {
-    translateTags(results);
-    const pack = options.locales[selected];
-    localize(results.querySelector("span > i"),pack.text["#search-results > span > i"]);
-    localize(results.querySelector(".no-results p"),pack.noResults?.replace("{query}",() => one("#term").value));
-    for (const row of results.querySelectorAll(".searchresult")) {
-      localizeTitle(row.querySelector(".result-title"), row.dataset.url);
-      const doc = window.docs?.find(d => d.url === row.dataset.url);
-      if (doc?.biExcerpt && options.titles[doc.url]?.lang !== selected) {
-        localize(row.querySelector(".result-excerpt"),doc.biExcerpt);
-      }
-    }
-  }).observe(results, {childList:true});
-  const preview = one("#preview-content");
-  if (preview) new MutationObserver(() => {
-    const body = preview.querySelector(".preview-body");
-    if (!body) return;
-    const marker = body.querySelector("#bi-start"), last = body.querySelector("#bi-end");
-    const template = body.querySelector("#bi-alt");
-    if (marker && last && template && marker.dataset.original !== selected) {
-      const range = document.createRange();
-      range.setStartAfter(marker);
-      range.setEndBefore(last);
-      range.deleteContents();
-      last.before(template.content);
-      for (const el of preview.querySelectorAll(".preview-title,header h1")) el.textContent = template.dataset.title;
-    }
-    for (const el of body.querySelectorAll('[id^="bi-"]')) el.remove();
-    for (const el of body.querySelectorAll("[id]")) el.removeAttribute("id");
-    translateTags(preview);
-    translateDates(body);
-  }).observe(preview, {childList:true});
   render();
+  // Search markup and the site's date formatter follow this footer slot.
+  document.addEventListener("readystatechange", finishSetup, {once:true});
+  function finishSetup() {
+    for (const el of all(".human-date[data-date]")) originalText.delete(el);
+    translateControls();
+    const results = one("#search-results");
+    // Keep the original tag in the index, including when a localized chip is clicked.
+    if (window.toggleTagSearch) {
+      const tagSearch = window.toggleTagSearch;
+      window.toggleTagSearch = el => {
+        const key = tagIds.get(el);
+        return tagSearch(key ? { textContent:key } : el);
+      };
+    }
+    // The default file tree is fetched separately after initial render.
+    const tree = one(".filetree-sidebar:not(.gp-tag-nav)");
+    if (tree && !tree.querySelector("a.filename")) {
+      const observer = new MutationObserver(() => {
+        if (!tree.querySelector("a.filename")) return;
+        observer.disconnect();
+        for (const link of tree.querySelectorAll("a.filename")) localizeTitle(link, link.getAttribute("href"));
+      });
+      observer.observe(tree, {childList:true, subtree:true});
+    }
+    // dg-search listens to keydown, which can precede an IME commit or paste.
+    let pending;
+    one("#term")?.addEventListener("input", event => {
+      clearTimeout(pending);
+      if (event.isComposing) return;
+      pending = setTimeout(() => {
+        if (window.index && event.target.value.trim() !== window.lastSearch) window.search?.();
+      }, 260);
+    });
+    if (results) new MutationObserver(() => {
+      translateTags(results);
+      const pack = options.locales[selected];
+      localize(results.querySelector("span > i"),pack.text["#search-results > span > i"]);
+      localize(results.querySelector(".no-results p"),pack.noResults?.replace("{query}",() => one("#term").value));
+      for (const row of results.querySelectorAll(".searchresult")) {
+        localizeTitle(row.querySelector(".result-title"), row.dataset.url);
+        const doc = window.docs?.find(d => d.url === row.dataset.url);
+        if (doc?.biExcerpt && options.titles[doc.url]?.lang !== selected) {
+          localize(row.querySelector(".result-excerpt"),doc.biExcerpt);
+        }
+      }
+    }).observe(results, {childList:true});
+    const preview = one("#preview-content");
+    if (preview) new MutationObserver(() => {
+      const body = preview.querySelector(".preview-body");
+      if (!body) return;
+      const marker = body.querySelector("#bi-start"), last = body.querySelector("#bi-end");
+      const template = body.querySelector("#bi-alt");
+      if (marker && last && template && marker.dataset.original !== selected) {
+        const range = document.createRange();
+        range.setStartAfter(marker);
+        range.setEndBefore(last);
+        range.deleteContents();
+        last.before(template.content);
+        for (const el of preview.querySelectorAll(".preview-title,header h1")) el.textContent = template.dataset.title;
+      }
+      for (const el of body.querySelectorAll('[id^="bi-"]')) el.remove();
+      for (const el of body.querySelectorAll("[id]")) el.removeAttribute("id");
+      translateTags(preview);
+      translateDates(body);
+    }).observe(preview, {childList:true});
+  }
 })();

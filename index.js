@@ -170,5 +170,7 @@ module.exports = {
     });
     // Slots are loaded independently of hooks. Only render them after setup succeeds.
     config.addGlobalData("bilingualReady", true);
+    // Render before parser-blocking footer dependencies and deferred scripts.
+    config.addGlobalData("bilingualReader", fs.readFileSync(path.join(__dirname, "reader.js"), "utf8"));
   }
 };

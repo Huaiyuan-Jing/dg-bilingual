@@ -38,7 +38,9 @@ the plugin, unpublish translations first to avoid standalone translation pages.
 ## Reader preferences
 
 Share `?lang=en` or `?lang=zh`. Explicit links override but do not overwrite
-stored preferences. Without JavaScript the original is visible. The language
+stored preferences. The reader resolves the language in the page head and
+shows the selected translation before deferred scripts finish loading.
+Without JavaScript the original is visible. The language
 of an unpaired source can be set via `lang`; automatic detection targets
 Chinese/English prose. Other language pairs need explicit source metadata on
 unpaired notes; UI labels currently support Chinese and English.
@@ -87,7 +89,9 @@ The template excludes community plugins from its test suite, so run both
 commands. UTC keeps the template's date assertions independent of the host's
 time zone. For integration
 testing, build with a pair and an untranslated note, check both language
-URLs, then verify there is only one search entry per original. Test a
+URLs, then verify there is only one search entry per original. With a slow
+network, select the second language and follow a link to a paired note.
+The first visible title and body should already be translated. Test a
 duplicate language code and confirm that the original renders. With no
 translation files present, disable the plugin and compare to the base site.
 

@@ -1,0 +1,32 @@
+{% if bilingualReady %}
+{% set bi = page.inputPath | bilingualNote %}
+<style>
+  html.bi-pending :is(main.content, aside, .filetree-sidebar, .navbar) { visibility: hidden; }
+</style>
+<script data-title="{{ bi.alt.title | escape }}">
+  (() => {
+    const languages = ["{{ pluginSettings.primaryLanguage }}", "{{ pluginSettings.secondaryLanguage }}"];
+    const requested = new URL(location.href).searchParams.get("lang");
+    let saved;
+    {% if pluginSettings.rememberPreference %}
+    try { saved = localStorage.getItem("garden-reader-language"); } catch {}
+    {% endif %}
+    const browser = [];
+    {% if pluginSettings.detectBrowserLanguage %}
+    for (const tag of navigator.languages || []) browser.push(tag.split("-")[0]);
+    {% endif %}
+    const selected = [requested, saved, ...browser, languages[0]].find(code => languages.includes(code));
+    const root = document.documentElement;
+    root.lang = selected;
+    if (selected !== languages[0] || selected !== "{{ bi.lang }}") {
+      root.classList.add("bi-pending");
+      // Fail open if a truncated response never reaches the footer.
+      document.addEventListener("DOMContentLoaded", () => root.classList.remove("bi-pending"), {once:true});
+    }
+    if (selected !== "{{ bi.lang }}" && document.currentScript.dataset.title) {
+      document.querySelector("title").dataset.original = document.title;
+      document.title = document.currentScript.dataset.title;
+    }
+  })();
+</script>
+{% endif %}

@@ -104,3 +104,27 @@ test("Chinese originals, manual override, hidden notes and orphan translations",
   const index = JSON.parse(g.index([{url:"/hidden/",inputPath:"文章.md",data:{hide:true}}]));
   assert.deepEqual(index.titles, {});
 });
+
+test("tag names stay translated when the template puts whitespace around them", () => {
+  const element = (textContent = "", dataset = {}) => ({textContent, dataset, parentElement: {}});
+  const tag = element("\n  #books ");
+  const nodes = {
+    "#bi-start": element("", {original:"en"}),
+    "#bi-end": element(),
+    "#bi-notice": element(),
+    "#bi-config": element("", {options:JSON.stringify({primaryLanguage:"en",titles:{},locales:{en:{text:{},labels:{}},zh:{text:{},labels:{},tags:{books:"书"}}}})}),
+  };
+  const listeners = {};
+  const document = {
+    title: "", documentElement: {lang:"zh"},
+    querySelector: selector => nodes[selector] || null,
+    querySelectorAll: selector => selector.split(",").includes(".tag") ? [tag] : [],
+    addEventListener: (type, callback) => listeners[type] = callback,
+  };
+  const reader = fs.readFileSync(path.join(__dirname, "../reader.js"), "utf8");
+  new Function("document", "window", reader)(document, {addEventListener() {}});
+  assert.equal(tag.textContent, "#书");
+  // The reader translates the page again once the rest of the markup is there.
+  listeners.readystatechange();
+  assert.equal(tag.textContent, "#书");
+});

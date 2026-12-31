@@ -16,7 +16,7 @@
   const tagIds = new WeakMap();
   function translateTags(root) {
     for (const el of root.querySelectorAll(".gp-tag-name,.tag")) {
-      const raw = originalText.get(el) ?? el.textContent.trim();
+      const raw = (originalText.get(el) ?? el.textContent).trim();
       const label = options.locales[selected].tags?.[raw.replace(/^#/,"")];
       if (typeof label === "string") tagIds.set(el,raw);
       if (tagIds.has(el)) localize(el, label ? "#" + label : null);
